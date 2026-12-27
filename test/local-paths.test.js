@@ -11,7 +11,7 @@ test('detects leaked personal absolute local paths in docs outside fenced code b
       '```bash',
       'cd /Users/bob/secret-ignored-fence',
       '```',
-      'Placeholder example: /Users/username/project and /home/user/app'
+      'Placeholder example: /Users/username/project and /home/user/app. Generic home: /home/user.'
     ].join('\n'),
     'docs/windows.txt': 'Config at C:\\Users\\charlie\\AppData\\config.json',
     'src/index.js': 'const p = "/Users/dev-in-code/file.js";'
