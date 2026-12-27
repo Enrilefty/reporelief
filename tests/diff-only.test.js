@@ -33,6 +33,10 @@ test('--diff-only scopes checks to modified and staged files in Git', () => {
     git(dir, 'add', '.');
     git(dir, 'commit', '-m', 'init');
 
+    const clean = spawnSync(process.execPath, [cli, dir, '--diff-only', '--json', '--fail-on', 'low'], { encoding: 'utf8' });
+    assert.equal(clean.status, 0, clean.stderr);
+    assert.deepEqual(JSON.parse(clean.stdout).findings, []);
+
     // Modify one staged file and one unstaged file with broken links
     writeFileSync(join(dir, 'docs/staged.md'), 'Broken [staged](missing-staged.md)\n');
     git(dir, 'add', 'docs/staged.md');

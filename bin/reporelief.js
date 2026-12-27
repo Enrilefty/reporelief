@@ -57,13 +57,13 @@ Test matching is a filename heuristic. Coverage is never measured.`);
 }
 const checklist = values['init-checklist'];
 if (values.init) {
-  for (const key of ['json', 'changed', 'format', 'fail-on', 'init-checklist', 'fix-links', 'dry-run', 'write', 'output']) {
+  for (const key of ['diff-only', 'json', 'changed', 'format', 'fail-on', 'init-checklist', 'fix-links', 'dry-run', 'write', 'output']) {
     if (key in values) usageError('--' + key + ' and --init cannot be used together.');
   }
 } else if (values.force) usageError('--force requires --init.');
 const fixLinks = values['fix-links'];
 if (fixLinks) {
-  for (const key of ['json', 'changed', 'format', 'fail-on', 'init-checklist', 'output']) {
+  for (const key of ['diff-only', 'json', 'changed', 'format', 'fail-on', 'init-checklist', 'output']) {
     if (key in values) usageError('--' + key + ' and --fix-links cannot be used together.');
   }
   if (values.write && values['dry-run']) usageError('--dry-run and --write cannot be used together.');
@@ -73,7 +73,7 @@ if (fixLinks) {
 const threshold = values['fail-on'];
 const format = values.format ?? (values.json ? 'json' : 'markdown');
 if (checklist) {
-  for (const key of ['json', 'changed', 'format', 'fail-on']) {
+  for (const key of ['diff-only', 'json', 'changed', 'format', 'fail-on']) {
     if (key in values) usageError(`--${key} and --init-checklist cannot be used together.`);
   }
 }
@@ -132,6 +132,8 @@ const ignored = new Set(['.git', 'node_modules', 'vendor', 'dist', 'build', 'cov
 const files = {};
 const availablePaths = [];
 const directories = new Set();
+let diffPaths;
+const inventoryFiles = [];
 let bytes = 0;
 
 function codeSpan(value) {
@@ -170,6 +172,10 @@ async function walk(relative = '') {
       await walk(path);
     }
     else if (entry.isFile()) {
+      if (diffPaths) {
+        inventoryFiles.push(path);
+        if (!diffPaths.has(path)) continue;
+      }
       if (/\.(png|jpg|gif|zip|pdf|lock|woff2?)$/i.test(entry.name)) continue;
       const { stat } = await import('node:fs/promises');
       if ((await stat(join(root, path))).size > 512000) continue;
@@ -226,7 +232,7 @@ function readWorkingTreeChanges() {
   ]) {
     const out = execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 2000000 });
     for (const entry of out.split('\0')) {
-      if (entry) paths.add(entry.replaceAll('\\', '/'));
+      if (entry) paths.add(entry);
     }
   }
   return paths;
@@ -272,6 +278,11 @@ try {
     await initConfig();
   } else {
     config = await loadConfig(values.config === undefined ? join(root, configName) : resolve(values.config), values.config !== undefined);
+    if (values['diff-only']) {
+      if (values.changed) usageError('--changed and --diff-only select different scopes.');
+      diffPaths = readWorkingTreeChanges();
+      if (!diffPaths) console.error('RepoRelief: --diff-only used outside a Git repository; auditing all files.');
+    }
     await walk();
     if (fixLinks) await repairLinks();
     else await report();
@@ -280,17 +291,10 @@ try {
 
 async function report() {
   const { changed, renames } = readChanges(values.changed);
-  let scannedFiles = files;
-  if (values['diff-only']) {
-    const diffPaths = readWorkingTreeChanges();
-    if (diffPaths === null) {
-      console.error('RepoRelief: --diff-only used outside a Git repository; auditing all files.');
-    } else {
-      scannedFiles = Object.fromEntries(Object.entries(files).filter(([path]) => diffPaths.has(path)));
-      for (const path of diffPaths) if (!changed.includes(path)) changed.push(path);
-    }
-  }
-  const report = analyze(scannedFiles, changed, availablePaths, renames, config, { includeLocations: format === 'sarif' });
+  const report = analyze(files, diffPaths ? [...diffPaths] : changed, availablePaths, renames, config, {
+    includeLocations: format === 'sarif',
+    scopeInventory: diffPaths ? inventoryFiles : undefined
+  });
   const text = checklist ? toChecklist(report) :
     (format === 'json' ? JSON.stringify(report, null, 2) : format === 'sarif' ? JSON.stringify(toSarif(report), null, 2) :
       format === 'table' ? toTable(report) : toMarkdown(report)) + '\n';

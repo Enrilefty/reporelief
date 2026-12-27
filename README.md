@@ -58,6 +58,8 @@ Markdown files in a `docs/` or `doc/` folder are listed as a low-priority findin
 
 Code blocks that are never closed (`docs.fence`) and `json` blocks with a syntax error (`docs.json`) are reported with their line. Parts of an object or list and one value per line are accepted. The check skips a block when the first thing that is not JSON is a comment or `...`, and does not read blocks tagged `jsonc` or `json5`.
 
+Add `--diff-only` to the CLI command to audit staged and modified tracked files in the working tree. The local inventory still resolves link targets and related tests. Run a full audit for repository-wide checks such as missing community files, incoming documentation links, and headings in untouched files. Outside Git, the command reports the fallback and runs a full audit.
+
 ## Quick start
 
 Requires Node.js 22 or later. Only changed-file reviews need Git.
