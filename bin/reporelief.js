@@ -3,7 +3,7 @@ import { lstat, mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, stat, w
 import { basename, dirname, resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFile, execFileSync } from 'node:child_process';
-import { configName, maxConfigBytes, parseConfig, ruleIds } from '../src/config.js';
+import { configName, maxConfigBytes, parseConfig, rules, ruleIds } from '../src/config.js';
 import { analyze, toMarkdown } from '../src/analyze.js';
 import { toSarif } from '../src/sarif.js';
 import { toHtml } from '../src/html.js';
@@ -41,7 +41,8 @@ try {
       write: { type: 'boolean' },
       watch: { type: 'boolean' },
       only: { type: 'string', multiple: true },
-      skip: { type: 'string', multiple: true }
+      skip: { type: 'string', multiple: true },
+      'list-rules': { type: 'boolean' }
     }
   });
 } catch (error) {
@@ -57,6 +58,7 @@ if (values.help) {
        reporelief [directory] --init-checklist [--config PATH] [--output FILE]
        reporelief [directory] --init [--force] [--config PATH]
        reporelief [directory] --fix-links [--dry-run | --write] [--config PATH]
+       reporelief --list-rules [--format table|json]
 --output FILE saves the report to a new UTF-8 file and creates parent directories.
 --config PATH overrides the default .reporeliefrc.json in the scanned directory.
 Default output is Markdown. --json aliases --format json.
@@ -70,6 +72,7 @@ Default output is Markdown. --json aliases --format json.
 --init writes a starter config and refuses to replace one unless --force is given.
 --watch audits again after a file changes and stops with Ctrl+C. Ignored directories are not watched.
 --fix-links previews a unified diff. Add --write to apply the suggested edits.
+--list-rules prints every rule ID, its default severity and a one-line description, then exits without scanning.
 Test matching is a filename heuristic. Coverage is never measured.`);
   process.exit(0);
 }
@@ -91,13 +94,13 @@ const skipRules = parseRules('skip', values.skip);
 const checklist = values['init-checklist'];
 if (values['diff-only'] && values.changed !== undefined) usageError('--diff-only and --changed cannot be used together.');
 if (values.init) {
-  for (const key of ['json', 'changed', 'diff-only', 'format', 'fail-on', 'score', 'min-score', 'init-checklist', 'fix-links', 'dry-run', 'write', 'output', 'only', 'skip']) {
+  for (const key of ['json', 'changed', 'diff-only', 'format', 'fail-on', 'score', 'min-score', 'init-checklist', 'fix-links', 'dry-run', 'write', 'output', 'only', 'skip', 'list-rules']) {
     if (key in values) usageError('--' + key + ' and --init cannot be used together.');
   }
 } else if (values.force) usageError('--force requires --init.');
 const fixLinks = values['fix-links'];
 if (fixLinks) {
-  for (const key of ['json', 'changed', 'diff-only', 'format', 'fail-on', 'score', 'min-score', 'init-checklist', 'output', 'only', 'skip']) {
+  for (const key of ['json', 'changed', 'diff-only', 'format', 'fail-on', 'score', 'min-score', 'init-checklist', 'output', 'only', 'skip', 'list-rules']) {
     if (key in values) usageError('--' + key + ' and --fix-links cannot be used together.');
   }
   if (values.write && values['dry-run']) usageError('--dry-run and --write cannot be used together.');
@@ -105,15 +108,15 @@ if (fixLinks) {
   usageError('--dry-run and --write require --fix-links.');
 }
 if (values.watch) {
-  for (const key of ['init', 'init-checklist', 'fix-links', 'output', 'fail-on', 'min-score', 'json']) {
+  for (const key of ['init', 'init-checklist', 'fix-links', 'output', 'fail-on', 'min-score', 'json', 'list-rules']) {
     if (key in values) usageError('--' + key + ' and --watch cannot be used together.');
   }
   if (!['table', 'markdown', undefined].includes(values.format)) usageError('--watch prints a table or Markdown.');
 }
 const threshold = values['fail-on'];
-const format = values.format ?? (values.json ? 'json' : values.watch ? 'table' : 'markdown');
+const format = values.format ?? (values.json ? 'json' : values.watch || values['list-rules'] ? 'table' : 'markdown');
 if (checklist) {
-  for (const key of ['json', 'changed', 'format', 'fail-on', 'score', 'min-score']) {
+  for (const key of ['json', 'changed', 'format', 'fail-on', 'score', 'min-score', 'list-rules']) {
     if (key in values) usageError(`--${key} and --init-checklist cannot be used together.`);
   }
 }
@@ -123,6 +126,22 @@ if (threshold !== undefined && !priorities.includes(threshold)) usageError('Inva
 const minScore = values['min-score'];
 if (minScore !== undefined && !/^(?:100|[1-9]?\d)$/.test(minScore)) usageError('--min-score requires a whole number from 0 to 100');
 if (values.score && format === 'sarif') usageError('--score cannot be added to a SARIF report. Use --min-score to check it.');
+if (values['list-rules']) {
+  for (const key of ['only', 'skip', 'changed', 'diff-only', 'fail-on', 'score', 'min-score', 'force', 'config', 'output']) {
+    if (key in values) usageError('--' + key + ' and --list-rules cannot be used together.');
+  }
+  if (!['table', 'json'].includes(format)) usageError('--list-rules prints a table or JSON.');
+  if (positionals.length) usageError('--list-rules does not take a directory.');
+  if (format === 'json') console.log(JSON.stringify(rules, null, 2));
+  else {
+    const width = Math.max(...rules.map(rule => rule.id.length));
+    console.log('Rule'.padEnd(width) + '  Severity  Description');
+    for (const rule of rules) {
+      console.log(rule.id.padEnd(width) + '  ' + rule.severity.padEnd(8) + '  ' + rule.description);
+    }
+  }
+  process.exit(0);
+}
 if (positionals.length > 1) usageError('Expected one directory');
 if (values.changed !== undefined && (!values.changed || values.changed.startsWith('-'))) {
   usageError('--changed requires a git revision');

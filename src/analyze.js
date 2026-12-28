@@ -1,4 +1,4 @@
-import { configName, parseConfig } from './config.js';
+import { configName, parseConfig, rules } from './config.js';
 import { fenceProblems } from './markdown-fences.js';
 import { leakedLocalPaths, missingMarkdownLinks, orphanedDocs } from './markdown-links.js';
 import { staleCopyrights, staleVersions } from './stale-text.js';
@@ -137,8 +137,11 @@ export function analyze(
 
   const findings = [];
 
-  const add = (id, priority, title, evidence, action, locations = []) => {
-    priority = config.severity[id.split(':', 1)[0]] ?? priority;
+  const defaultSeverity = new Map(rules.map(rule => [rule.id, rule.severity]));
+  const add = (id, title, evidence, action, locations = []) => {
+    const family = id.split(':', 1)[0];
+    const priority = config.severity[family] ?? defaultSeverity.get(family);
+    if (priority === undefined) throw new Error(`Unregistered rule: ${family}`);
     if (priority !== 'off') findings.push({
       id, priority, title, evidence, action,
       ...(includeLocations ? { locations: locations.map(location => {
@@ -156,7 +159,6 @@ export function analyze(
     if (link.anchor) {
       add(
         `docs.anchor:${link.source}:${link.line}:${link.target}#${link.anchor}`,
-        'medium',
         'Repair a broken Markdown heading link',
         [`${link.source}:${link.line}: ${link.destination} -> ${link.target}#${link.anchor}`],
         'Point the link at a current heading or restore the old one. Anchors are matched against GitHub-style heading slugs and HTML ids.',
@@ -174,7 +176,6 @@ export function analyze(
     }
     add(
       `docs.link:${link.source}:${link.line}:${link.target}`,
-      'medium',
       'Repair a missing local Markdown target',
       [evidence],
       suggestion
@@ -188,7 +189,6 @@ export function analyze(
   if (orphans.length) {
     add(
       'docs.orphan',
-      'low',
       'Review docs that no other page links to',
       orphans,
       'Link each page from the README or a related page, or remove it if it is outdated. Navigation files of documentation sites are not read.',
@@ -200,7 +200,6 @@ export function analyze(
     if (fence) {
       add(
         `docs.fence:${path}:${line}`,
-        'medium',
         'Close a Markdown code block',
         [`${path}:${line}: ${fence} is never closed`],
         'Add the closing fence. If this block looks complete, check the fences above it: a missing one shifts all that follow.',
@@ -209,7 +208,6 @@ export function analyze(
     } else {
       add(
         `docs.json:${path}:${line}`,
-        'low',
         'Fix invalid JSON in a Markdown code block',
         [`${path}:${line}: expected ${expected} but found ${found}`],
         'Correct the snippet so it can be copied. Use another language tag if it is not meant to be JSON.',
@@ -221,7 +219,6 @@ export function analyze(
   for (const { path, line, range } of staleCopyrights(entries, currentYear)) {
     add(
       `docs.copyright:${path}:${line}`,
-      'low',
       'Review an outdated copyright year range',
       [`${path}:${line}: ${range}`],
       'If the project was changed after that year, extend the range. An older range is still valid for older work.',
@@ -237,7 +234,6 @@ export function analyze(
     versionIds.add(id);
     add(
       id,
-      'low',
       'Update an outdated version in the docs',
       [`${path}:${line}: ${found} -> ${version}`],
       'Use the version from package.json, or leave the version out so the example does not go stale.',
@@ -248,7 +244,6 @@ export function analyze(
   for (const leak of leakedLocalPaths(entries)) {
     add(
       `docs.local-paths:${leak.source}:${leak.line}:${leak.snippet}`,
-      'medium',
       'Remove leaked local filesystem path from documentation',
       [`${leak.source}:${leak.line}: ${leak.snippet}`],
       'Replace personal absolute local paths with repository-relative paths or explicit placeholders.',
@@ -263,7 +258,6 @@ export function analyze(
   if (!paths.some(path => /^readme(?:\.md|\.rst|\.txt)?$/i.test(path))) {
     add(
       'docs.readme',
-      'high',
       'Add a project entry point',
       ['No root README found'],
       'Document purpose, setup, one runnable example and the test command.'
@@ -279,7 +273,6 @@ export function analyze(
       if (!pattern.test(readme[1])) {
         add(
           `docs.${section}`,
-          'medium',
           `Document ${section}`,
           [readme[0]],
           `Add a ${section} section with commands verified by a maintainer.`,
@@ -292,7 +285,6 @@ export function analyze(
   if (!paths.some(path => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path))) {
     add(
       'ci.missing',
-      'high',
       'Make checks repeatable',
       ['No GitHub Actions workflow found'],
       'Add CI that runs the actual project checks on pushes and pull requests.'
@@ -308,16 +300,16 @@ export function analyze(
     const script = name => Object.hasOwn(scripts, name) && typeof scripts[name] === 'string' ? scripts[name].trim() : '';
     const test = script('test');
     if (!test || /^echo\s+(?:"Error: no test specified"|'Error: no test specified'|Error: no test specified)(?:\s*&&\s*exit\s+1)?$/.test(test)) {
-      add(`ci.npm-test:${path}`, 'medium', 'Review the npm test script',
+      add(`ci.npm-test:${path}`, 'Review the npm test script',
         [path, test ? 'Default npm test placeholder' : 'No non-empty npm test script'],
         'Define a real test command if applicable. A declared script does not prove test coverage.', [{ path }]);
     }
     if (!script('lint')) {
-      add(`ci.npm-lint:${path}`, 'low', 'Consider an npm lint script',
+      add(`ci.npm-lint:${path}`, 'Consider an npm lint script',
         [path, 'No non-empty npm lint script'], 'Document or define the project lint command if applicable.', [{ path }]);
     }
     if (!script('build')) {
-      add(`ci.npm-build:${path}`, 'low', 'Consider an npm build script',
+      add(`ci.npm-build:${path}`, 'Consider an npm build script',
         [path, 'No non-empty npm build script'], 'Document or define the project build command if applicable.', [{ path }]);
     }
   }
@@ -325,7 +317,6 @@ export function analyze(
   if (!paths.some(path => /^(?:license|copying)(?:\.[^/]+)?$/i.test(path))) {
     add(
       'license.missing',
-      'medium',
       'Clarify reuse permissions',
       ['No root license file found'],
       'Choose and add a license appropriate to the project.'
@@ -339,7 +330,7 @@ export function analyze(
     ['community.code-of-conduct', 'CODE_OF_CONDUCT.md', 'Document community behavior expectations and reporting channels.']
   ]) {
     if (config.ignored(name) || paths.includes(name) || paths.includes('.github/' + name)) continue;
-    add(id, 'low', 'Review missing community documentation', [name + ' (root or .github/)'], action);
+    add(id, 'Review missing community documentation', [name + ' (root or .github/)'], action);
   }
 
   const unmatched = sources
@@ -349,7 +340,6 @@ export function analyze(
   if (unmatched.length) {
     add(
       'tests.mapping',
-      'medium',
       'Review modules without matching test names',
       unmatched,
       'Check existing integration coverage first; add behavior tests for uncovered boundaries and failure paths. Filename and directory matching is a heuristic, not coverage.',
@@ -364,7 +354,6 @@ export function analyze(
   if (large.length) {
     add(
       'files.large',
-      'low',
       'Review unusually large files',
       large.map(([path, size]) => `${path}: ${(size / 1000000).toFixed(1)} MB`),
       'Check that each file belongs in the repository. Add generated files to .gitignore, or track large assets with Git LFS.',
@@ -380,7 +369,6 @@ export function analyze(
     if (mixed.length) {
       add(
         'files.line-endings',
-        'low',
         'Set a line ending rule for files with mixed endings',
         mixed.map(({ path, crlf, lf }) => `${path}: ${crlf} CRLF, ${lf} LF`),
         'Add a root .gitattributes with "* text=auto" or an .editorconfig with end_of_line, then normalize these files.',
@@ -400,7 +388,6 @@ export function analyze(
   if (trailingWhitespace.length) {
     add(
       'files.trailing-whitespace',
-      'low',
       'Trim trailing whitespace from text files',
       trailingWhitespace.map(({ path, count, first }) =>
         `${path}: ${count} ${count === 1 ? 'line' : 'lines'} with trailing whitespace, first at line ${first}`),
@@ -411,7 +398,6 @@ export function analyze(
   if (missingFinalNewline.length) {
     add(
       'files.final-newline',
-      'low',
       'Add a missing final newline to text files',
       missingFinalNewline.map(path => `${path}: missing final newline`),
       'End each file with a newline character so tools and diffs handle it consistently.',
@@ -425,7 +411,6 @@ export function analyze(
     if (lines.length > 400) {
       add(
         `size:${path}`,
-        'medium',
         'Review a large module before changing it',
         [`${path}: ${lines.length} lines`],
         'Identify public behavior and add characterization tests before extracting responsibilities.',
@@ -446,7 +431,6 @@ export function analyze(
     if (markers.length) {
       add(
         `debt:${path}`,
-        'low',
         'Triage maintenance markers',
         markers,
         'Validate each marker and convert actionable work into a scoped issue.',
