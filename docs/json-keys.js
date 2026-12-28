@@ -1,7 +1,7 @@
 // Find keys that are repeated in the same object. JSON.parse keeps only the last value
 // and gives no warning. Comments and trailing commas are read too, for tsconfig.json.
 // Text that does not close every string, comment, object and list gives no result.
-function duplicateKeys(text) {
+function duplicateKeys(text, packageManifest) {
   const duplicates = [];
   const open = [];
   let line = 1;
@@ -27,7 +27,8 @@ function duplicateKeys(text) {
       try { key = JSON.parse(text.slice(start, i + 1)); } catch { return []; }
       const lines = open.at(-1).lines;
       // npm lets package.json repeat "//" to hold comments.
-      if (lines.has(key) && key !== '//') duplicates.push({ key, line, first: lines.get(key) });
+      if (packageManifest && open.length === 1 && key === '//') continue;
+      if (lines.has(key)) duplicates.push({ key, line, first: lines.get(key) });
       else lines.set(key, line);
     } else if (char === '{' || char === '[') {
       open.push(char === '{' ? { closer: '}', lines: new Map() } : { closer: ']' });
@@ -44,6 +45,6 @@ function duplicateKeys(text) {
 export function duplicateJsonKeys(entries) {
   return entries
     .filter(([path]) => /\.json$/i.test(path))
-    .map(([path, text]) => ({ path, duplicates: duplicateKeys(text) }))
+    .map(([path, text]) => ({ path, duplicates: duplicateKeys(text, /(?:^|\/)package\.json$/.test(path)) }))
     .filter(({ duplicates }) => duplicates.length);
 }

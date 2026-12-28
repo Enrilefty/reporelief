@@ -66,7 +66,7 @@ A copyright range such as `2021-2024` is a low-priority finding (`docs.copyright
 
 Files above 5 MB are a low-priority finding (`files.large`). Set `maxFileSizeMB` in `.reporeliefrc.json` to change the limit. The CLI leaves out files that Git ignores or that `.gitattributes` tracks with Git LFS; the browser cannot check either. `files.line-endings` lists text files that contain both CRLF and LF endings, unless the root has a `.gitattributes` or an `.editorconfig`. The contents of those two files are not checked, and different endings in different files are not reported. `files.trailing-whitespace` lists text files with spaces or tabs at the end of one or more lines, with the first matching line. `files.final-newline` lists non-empty text files that do not end with a newline. Both rules respect `ignore` and `severity` in `.reporeliefrc.json`; binary files are skipped by both the CLI and the Workbench.
 
-`files.json-duplicate-key` reports keys that are repeated in the same object of a `.json` file, with the line of each repeat and of the first one. `JSON.parse()` keeps only the last value without a warning. Comments and trailing commas, as in `tsconfig.json`, are accepted. Repeated `"//"` keys, which npm allows as comments, and files with unclosed strings, comments, objects or lists are skipped.
+`files.json-duplicate-key` reports keys that are repeated in the same object of a `.json` file, with the line of each repeat and of the first one. `JSON.parse()` keeps only the last value without a warning. Comments and trailing commas, as in `tsconfig.json`, are accepted. Repeated `"//"` keys at the root of a `package.json` file and files with unclosed strings, comments, objects or lists are skipped.
 
 ## Quick start
 

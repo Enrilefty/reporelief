@@ -38,9 +38,14 @@ test('accepts clean JSON and equal names in different places', () => {
     '{ "a": { "a": { "a": 1 } } }',
     '[{ "a": 1 }, { "a": 2 }]',
     '{ "a": "b", "b": "a", "c": ["a", "a"] }',
-    // npm lets package.json repeat this key to hold comments.
-    '{ "//": "one", "//": "two" }'
   ]) assert.deepEqual(evidence(text), [], text);
+});
+
+test('limits the npm comment exception to package manifest roots', () => {
+  const text = '{ "//": 1, "//": 2 }';
+  assert.equal(evidence(text).length, 1);
+  assert.deepEqual(findings({ 'packages/app/package.json': text }), []);
+  assert.equal(findings({ 'package.json': '{"settings":' + text + '}' }).length, 1);
 });
 
 test('does not guess about broken JSON or other formats', () => {
