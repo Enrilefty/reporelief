@@ -428,7 +428,7 @@ async function report(scope) {
   skipManagedFiles();
   const report = analyze(files, changed, availablePaths, renames, config, {
     includeLocations: format === 'sarif' || format === 'html', currentYear: new Date().getFullYear(),
-    scoped: scope !== null, sizes
+    scoped: scope !== null, sizes, directories
   });
   const score = healthScore(report.findings);
   if (values.score) report.score = score;

@@ -65,3 +65,13 @@ test('severity and ignore apply, and the workbench gives the same translated rep
   assert.notEqual(translated.action, finding.action);
   assert.notEqual(translated.evidence[1], finding.evidence[1]);
 });
+
+test('directories named like Node version files cannot satisfy the rule', () => {
+  const files = { 'app/package.json': '{}' };
+  for (const name of ['.nvmrc', '.node-version', 'package.json']) {
+    const paths = [...Object.keys(files), name];
+    assert.equal(nodeFindings(files, [], paths, undefined, undefined, { directories: new Set([name]) }).length, 1);
+    assert.equal(nodeFindings(files, [], [...paths, name + '/child']).length, 1);
+    assert.deepEqual(nodeFindings(files, [], paths), []);
+  }
+});
