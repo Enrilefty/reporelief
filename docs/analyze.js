@@ -1,4 +1,5 @@
 import { configName, parseConfig } from './config.js';
+import { duplicateJsonKeys } from './json-keys.js';
 import { fenceProblems } from './markdown-fences.js';
 import { leakedLocalPaths, missingMarkdownLinks, orphanedDocs } from './markdown-links.js';
 import { staleCopyrights, staleVersions } from './stale-text.js';
@@ -494,6 +495,17 @@ export function analyze(
       missingFinalNewline.map(path => `${path}: missing final newline`),
       'End each file with a newline character so tools and diffs handle it consistently.',
       missingFinalNewline.map(path => ({ path }))
+    );
+  }
+
+  for (const { path, duplicates } of duplicateJsonKeys(entries)) {
+    add(
+      `files.json-duplicate-key:${path}`,
+      'medium',
+      'Remove duplicate keys from a JSON file',
+      duplicates.map(({ key, line, first }) => `${path}:${line}: ${JSON.stringify(key)} (first at line ${first})`),
+      'Keep one entry for each key. Most parsers silently use the last value and drop the others.',
+      duplicates.map(({ line }) => ({ path, line }))
     );
   }
 

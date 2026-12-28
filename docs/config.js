@@ -1,7 +1,7 @@
 export const configName = '.reporeliefrc.json';
 export const maxConfigBytes = 512000;
 
-export const ruleIds = ['docs.readme', 'docs.setup', 'docs.testing', 'docs.usage', 'docs.link', 'docs.anchor', 'docs.orphan', 'docs.local-paths', 'docs.fence', 'docs.json', 'docs.copyright', 'docs.version', 'ci.missing', 'ci.npm-test', 'ci.npm-lint', 'ci.npm-build', 'ci.npm-script-path', 'license.missing', 'community.contributing', 'community.security', 'community.code-of-conduct', 'tests.mapping', 'files.large', 'files.line-endings', 'files.trailing-whitespace', 'files.final-newline', 'size', 'debt'];
+export const ruleIds = ['docs.readme', 'docs.setup', 'docs.testing', 'docs.usage', 'docs.link', 'docs.anchor', 'docs.orphan', 'docs.local-paths', 'docs.fence', 'docs.json', 'docs.copyright', 'docs.version', 'ci.missing', 'ci.npm-test', 'ci.npm-lint', 'ci.npm-build', 'ci.npm-script-path', 'license.missing', 'community.contributing', 'community.security', 'community.code-of-conduct', 'tests.mapping', 'files.large', 'files.line-endings', 'files.trailing-whitespace', 'files.final-newline', 'files.json-duplicate-key', 'size', 'debt'];
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = message => { throw new Error(message); };
 const relative = value => typeof value === 'string' && value.length > 0 &&

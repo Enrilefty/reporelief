@@ -110,6 +110,8 @@ const reportText = {
   'Remove spaces and tabs at the end of these lines. Many editors can trim trailing whitespace on save.': 'Remova espaços e tabulações no fim destas linhas. Muitos editores conseguem remover espaços em branco à direita ao salvar.',
   'Add a missing final newline to text files': 'Adicionar a quebra de linha final ausente em arquivos de texto',
   'End each file with a newline character so tools and diffs handle it consistently.': 'Termine cada arquivo com um caractere de quebra de linha para que ferramentas e diffs o tratem de forma consistente.',
+  'Remove duplicate keys from a JSON file': 'Remover chaves duplicadas de um arquivo JSON',
+  'Keep one entry for each key. Most parsers silently use the last value and drop the others.': 'Mantenha uma entrada para cada chave. A maioria dos parsers usa o último valor e descarta os demais sem avisar.',
   'Review a large module before changing it': 'Revisar um módulo grande antes de alterá-lo',
   'Identify public behavior and add characterization tests before extracting responsibilities.': 'Identifique o comportamento público e adicione testes de caracterização antes de separar responsabilidades.',
   'Triage maintenance markers': 'Avaliar marcadores de manutenção',
@@ -130,6 +132,7 @@ export function translateReportText(value, locale) {
   if (locale !== 'pt-BR') return value;
   return reportText[value] ?? value
     .replace(/: (\d+) lines$/, ': $1 linhas')
+    .replace(/(:\d+: ".*" )\(first at line (\d+)\)$/, '$1(primeira ocorrência na linha $2)')
     .replace(/(:\d+: [`~]{3,}\S*) is never closed$/, '$1 nunca é fechado')
     .replace(/(:\d+: )expected (.+) but found /, (_, start, expected) =>
       `${start}esperado ${jsonParts[expected] ?? expected.replace(' or ', ' ou ')}, mas foi encontrado `)
