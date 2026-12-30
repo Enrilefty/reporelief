@@ -46,3 +46,9 @@ test('CSV escapes special characters and leaves unavailable locations empty', as
     'low,debt,,,"A ""quote"""\r\n' +
     'high,ci.missing,,,Add CI\r\n');
 });
+
+test('CSV preserves formula-like filenames as spreadsheet text', async () => {
+  const { toCsv } = await import('../src/csv.js');
+  const findings = [{ priority: 'low', id: 'debt', title: 'Review', locations: [{ path: '=notes.js', line: 2 }] }];
+  assert.equal(toCsv({ findings }), header + "low,debt,'=notes.js,2,Review\r\n");
+});
